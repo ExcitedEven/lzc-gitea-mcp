@@ -38,3 +38,11 @@ resources/mcp-providers/gitea-mcp/mcp.yml   导出的 mcp-provider
 - `GITEA_HOST` 默认值用模板回退：`{{ .U.gitea_host | default (printf "https://gitea.%s" .S.BoxDomain) }}`，repo 里不写死具体微服域名。
 - `.S.OSVersion` 塞进 `LZC_OS_VERSION` 便于在容器里确认目标 lzcos（本机实测 v1.6.3）。
 - `public_path` 只覆盖 `/mcp`、`/healthz`；`X-HC-USER-TICKET` 不被 gitea-mcp 识别，`.lzcx` 应用间访问要靠部署参数里的固定 token。
+
+## 图标
+
+`lzc-icon.png`（v0.1.4）用的是「Gitea 杯子主体 + 右下角 MCP 圆角标签」版：浅米色圆角卡片、杯子缩放到 0.84 宽居中、右下角深色标签描白边写 MCP。同名备份在 `icons/icon-badge.png`。
+
+图标只用 Pillow 脚本临时生成，脚本和原始素材都不入库（`.icon-src/` 已删除）；要换图直接替换 `lzc-icon.png`，`app install` 即可。
+
+LPK 只认 PNG（扩展名 + PNG 魔数，不看宽高），SVG 不行；亮/暗没有两套，透明区域会露出启动器底色。上架商店需注意 Gitea logo 的品牌/授权要求。
