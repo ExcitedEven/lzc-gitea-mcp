@@ -1,0 +1,20 @@
+application:
+  subdomain: gitea-mcp
+
+  routes:
+    - /=http://gitea-mcp:8080
+
+  # gitea-mcp 自己按请求头里的 Gitea token 鉴权，这里只关掉微服登录态
+  public_path:
+    - /mcp
+    - /healthz
+
+services:
+  gitea-mcp:
+    # 官方源镜像，由 lzc-cli appstore copy-image 从 docker.gitea.com 复制而来
+    image: registry.lazycat.cloud/excitedeven/gitea-mcp-server:ba17aac58cf0c489
+    environment:
+      - MCP_MODE=http
+      - GITEA_HOST={{ .U.gitea_host | default (printf "https://gitea.%s" .S.BoxDomain) }}
+      - GITEA_ACCESS_TOKEN={{ .U.gitea_token }}
+      - LZC_OS_VERSION={{ .S.OSVersion }}

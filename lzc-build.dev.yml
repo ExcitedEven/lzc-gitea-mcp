@@ -1,0 +1,3 @@
+# 开发态只覆盖包名
+package_override:
+  package: cloud.lazycat.app.gitea-mcp.dev

@@ -1,0 +1,9 @@
+buildscript: ''
+manifest: ./lzc-manifest.yml
+pkgout: ./
+icon: ./lzc-icon.png
+
+# image-only 包：没有 contentdir，只带 manifest 与资源导出
+resource_exports:
+  - kind: mcp-providers
+    source: ./resources/mcp-providers

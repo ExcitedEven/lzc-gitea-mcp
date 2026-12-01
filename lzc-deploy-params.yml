@@ -1,0 +1,12 @@
+params:
+  - id: gitea_host
+    type: string
+    name: Gitea 地址
+    description: gitea-mcp 要连接并操作的 Gitea 实例，例如 https://gitea.example.com。留空则使用 https://gitea.<微服域名>。
+    optional: true
+
+  - id: gitea_token
+    type: secret
+    name: Gitea 访问令牌
+    description: 可选的固定 Access Token。留空时由每个 MCP 客户端在自己的 Authorization 头里带 Gitea token（凭据直通）。
+    optional: true
