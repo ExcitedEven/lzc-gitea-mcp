@@ -1,5 +1,5 @@
 package: cloud.lazycat.app.gitea-mcp
-version: 0.1.4
+version: 0.2.6
 name: Gitea MCP Server
 description: 把 Gitea 的仓库、Issue、PR、Actions、Wiki 等能力通过 MCP 协议提供给 AI 客户端。
 author: ExcitedEven

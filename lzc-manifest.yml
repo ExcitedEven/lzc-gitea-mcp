@@ -1,13 +1,32 @@
 application:
   subdomain: gitea-mcp
 
-  routes:
-    - /=http://gitea-mcp:8080
+  # /mcp、/healthz 走 gitea-mcp 服务（保留原路径，不去前缀）；其余给状态页
+  upstreams:
+    - location: /mcp
+      backend: http://gitea-mcp:8080
+      disable_trim_location: true
+    - location: /healthz
+      backend: http://gitea-mcp:8080
+      disable_trim_location: true
+    - location: /
+      backend: http://127.0.0.1:3001
+      # upstreams 里没有 exec:// 语义，用 launch_command 拉起状态页二进制
+      backend_launch_command: /lzcapp/pkg/content/web
 
   # gitea-mcp 自己按请求头里的 Gitea token 鉴权，这里只关掉微服登录态
   public_path:
     - /mcp
     - /healthz
+
+  environment:
+    - MCP_TARGET=http://gitea-mcp:8080
+    - GITEA_HOST={{ .U.gitea_host | default (printf "https://gitea.%s" .S.BoxDomain) }}
+    - GITEA_TOKEN_SET={{ if .U.gitea_token }}set{{ else }}unset{{ end }}
+    - LISTEN=127.0.0.1:3001
+
+  health_check:
+    test_url: http://127.0.0.1:3001/healthz
 
 services:
   gitea-mcp:
@@ -17,4 +36,4 @@ services:
       - MCP_MODE=http
       - GITEA_HOST={{ .U.gitea_host | default (printf "https://gitea.%s" .S.BoxDomain) }}
       - GITEA_ACCESS_TOKEN={{ .U.gitea_token }}
-      - LZC_OS_VERSION={{ .S.OSVersion }}
+  
