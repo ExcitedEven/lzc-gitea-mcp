@@ -1,5 +1,5 @@
 // 状态页：给 gitea-mcp 应用提供一个只读的配置/运行状态页面。
-// 由 lzc-manifest.yml 的 /status 路由以 exec:// 启动，监听 127.0.0.1:3001。
+// 由 lzc-manifest.yml 的 upstreams 经 backend_launch_command 拉起，监听 127.0.0.1:3001。
 package main
 
 import (
