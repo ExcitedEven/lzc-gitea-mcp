@@ -64,9 +64,9 @@ lzc-cli appstore copy-image docker.gitea.com/gitea-mcp-server:<tag> --arch amd64
 
 SKILL.md 的 frontmatter 只有 `name` + `description`，`description` 说清「什么时候用」（用户要操作 Gitea 的仓库/Issue/PR/Actions 时）。正文按使用路径分三档：默认走小龙猫的 `tools/call`（带 `mcp_hub_` 前缀，调用方控制不了请求头）；报 `token is required` / 401 就请管理员配固定 `gitea_token`，并说明固定令牌等于共用一个 Gitea 身份、管理员令牌会让所有人都有管理员权限；需要区分身份时改用公网 `https://gitea-mcp.<微服域名>/mcp` 自带 `Authorization`。和微服里其它 skill（如 `cloud.lazycat.app.ignispro`）同一套写法。
 
-凭据怎么进服务端：gitea-mcp 只认 `Authorization`。`lzc-mcp-gateway` 的 supervisor 只往每个上游注入 `X-HC-USER-TICKET`（`supervisor/main.go:782`），不注入 `Authorization`——注意那是**网关项目**的行为，不能当成小龙猫的能力结论，小龙猫的客户端配置没有验证过。无论走哪个客户端，没有自定义头通道时都靠部署参数里的固定 `gitea_token`；要让网关这条路也带令牌，需要在网关侧加「按上游注入 Authorization」（mcp-proxy 的 config 支持 `headers`）。
+凭据怎么进服务端：gitea-mcp 只认 `Authorization`。常见的微服 MCP 网关只往上游注入 `X-HC-USER-TICKET`，不注入 `Authorization`，所以走网关这条路时没有自定义头通道，只能靠部署参数里的固定 `gitea_token`；要让网关带上令牌，需要在网关侧做「按上游注入 Authorization」（mcp-proxy 的 config 支持 `headers`）。
 
-注意：网关的 aggregator 只在**启动时**扫一次 `/lzcapp/run/resources/skills`（`scanSkills()` 无重扫），新装的 skill 要重启网关容器才会出现在 `list_servers` 的 skill 标记和 `read_skill` 里。
+聚合类网关通常在**启动时**扫一次 `/lzcapp/run/resources/skills`，没有重扫：新装的 skill 要重启网关容器才会出现在它的服务清单里。
 
 ## 图标
 

@@ -4,7 +4,7 @@ name: Gitea MCP Server
 description: 把 Gitea 的仓库、Issue、PR、Actions、Wiki 等能力通过 MCP 协议提供给 AI 客户端。
 author: ExcitedEven
 license: MIT
-homepage: https://gitea.com/gitea/gitea-mcp
+homepage: https://github.com/ExcitedEven/lzc-gitea-mcp
 
 locales:
   zh-CN:

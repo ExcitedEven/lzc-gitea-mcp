@@ -1,3 +1,4 @@
 *.lpk
 dist/
 .store-shots/
+.DS_Store

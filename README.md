@@ -4,7 +4,7 @@
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
-把微服上的 Gitea 接成 MCP 服务：仓库、文件、Issue、PR、分支、提交、标签、Actions、Wiki 都能在支持 MCP 的 AI 客户端里直接操作。
+把懒猫微服上的 Gitea 接成 MCP 服务：仓库、文件、Issue、PR、分支、提交、标签、Actions、Wiki 都能在支持 MCP 的 AI 客户端里直接操作。
 
 > 注意 `gitea-mcp` 是 Gitea 的 MCP 入口，**和 Gitea 是两个应用**。数据都存在 Gitea（`cloud.lazycat.app.gitea`）里，这个应用只把 Gitea 的 API 包成 MCP 工具；想通过 AI 操作 Gitea，装这个应用就够了，不用去 Gitea 里找 MCP。
 
@@ -27,7 +27,7 @@ claude mcp add --transport http gitea https://gitea-mcp.<微服名>.heiyu.space/
   --header "Authorization: Bearer <你的 Gitea 令牌>"
 ```
 
-**小龙猫**：直接说“看看我 Gitea 上的仓库 / 给我提个 issue”就行，走系统工具调用，不用自己配地址。这条路请求头由平台生成，带不了个人令牌，所以需要管理员在部署参数里配一个固定 `gitea_token`；配好后所有使用者共用这一个 Gitea 身份。
+**小龙猫**（微服内置的 AI 助手）：直接说“看看我 Gitea 上的仓库 / 给我提个 issue”就行，走系统工具调用，不用自己配地址。这条路请求头由平台生成，带不了个人令牌，所以需要管理员在部署参数里配一个固定 `gitea_token`；配好后所有使用者共用这一个 Gitea 身份。
 
 **令牌**：在 Gitea 的「设置 → 应用 → 生成令牌」里创建。只读就选 `read:repository`、`read:user`，要建 issue、推分支再加对应的 `write:*`。令牌只显示一次，存在你自己的客户端配置里，别发到对话或写进脚本。
 
@@ -60,3 +60,7 @@ claude mcp add --transport http gitea https://gitea-mcp.<微服名>.heiyu.space/
 ## 开发
 
 构建、部署、镜像复制、资源投影这些开发者信息在 [AGENTS.md](AGENTS.md)。
+
+## 许可
+
+本仓库是 [gitea-mcp](https://gitea.com/gitea/gitea-mcp)（MIT）的微服打包与状态页，同样以 MIT 授权，见 [LICENSE](LICENSE)。
