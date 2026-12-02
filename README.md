@@ -25,6 +25,15 @@ gitea-mcp/
 - `services.gitea-mcp` 跑上游镜像，靠 `MCP_MODE=http` 让镜像默认 CMD 走 HTTP 传输（监听 `:8080`，端点 `/mcp`、`/healthz`）。
 - `application.routes` 把 `/` 转发到 `http://gitea-mcp:8080`；`public_path` 关掉 `/mcp`、`/healthz` 的微服登录态，鉴权交给 gitea-mcp 自己（Gitea token）。
 
+## 导出给小龙猫的 Skill / MCP
+
+装好后这个包会向微服投影两样东西：
+
+- `resources/mcp-providers/gitea-mcp/mcp.yml` → `endpoint: /mcp`，小龙猫据此拼出 `http://app.cloud.lazycat.app.gitea-mcp.lzcx/mcp`
+- `resources/skills/gitea-mcp/SKILL.md` → 告诉小龙猫什么场景该用 Gitea 工具、怎么带 `X-HC-USER-TICKET` 和 `Authorization`、哪些写操作要先确认
+
+Skill 里不写任何令牌或微服私有地址，只引用包名和 `.lzcx` 规范入口。
+
 ## 状态页
 
 打开应用根路径（`https://gitea-mcp.<微服名>.heiyu.space/`，走微服登录态）是一个只读状态页：
@@ -52,6 +61,15 @@ lzc-cli app install ./gitea-mcp.lpk            # 正式安装
 lzc-cli appstore copy-image docker.gitea.com/gitea-mcp-server:<tag> --arch amd64
 # 输出形如 registry.lazycat.cloud/<账号>/gitea-mcp-server:<image_id>，替换 lzc-manifest.yml 里的 image
 ```
+
+## 导出给小龙猫的 Skill / MCP
+
+装好后这个包会向微服投影两样东西：
+
+- `resources/mcp-providers/gitea-mcp/mcp.yml` → `endpoint: /mcp`，小龙猫据此拼出 `http://app.cloud.lazycat.app.gitea-mcp.lzcx/mcp`
+- `resources/skills/gitea-mcp/SKILL.md` → 告诉小龙猫什么场景该用 Gitea 工具、怎么带 `X-HC-USER-TICKET` 和 `Authorization`、哪些写操作要先确认
+
+Skill 里不写任何令牌或微服私有地址，只引用包名和 `.lzcx` 规范入口。
 
 ## 状态页
 

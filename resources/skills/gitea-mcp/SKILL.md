@@ -1,0 +1,43 @@
+---
+name: gitea-mcp
+description: 用户要求查看或操作微服上的 Gitea（仓库、文件、Issue、PR、分支、提交、标签、Actions、Wiki）时使用。工具来自 gitea-mcp 应用——它是 Gitea 的 MCP 入口，和 Gitea 本身是两个不同的应用。
+---
+
+# Gitea MCP
+
+`cloud.lazycat.app.gitea-mcp` 是访问 Gitea 的 MCP 入口，**不是 Gitea 本身**。微服上的 Gitea 是另一个应用（`cloud.lazycat.app.gitea`），仓库、Issue、PR 这些数据都在它那里；gitea-mcp 只是把 Gitea 的 API 包成 MCP 工具。
+
+所以：用户说「看我的仓库 / 提个 issue / 看这个 PR」，工具来自 gitea-mcp，数据仍然落在 Gitea 上；不要去找「gitea」应用的 MCP 工具，它没有，也不要因为装了 gitea 就以为 gitea-mcp 多余。
+
+## 连接
+
+默认走系统提供的 MCP 工具（小龙猫的 `tools/call`）。工具名可能带 `mcp_hub_` 前缀，例如 `mcp_hub_gitea_mcp_get_me`，以当前可见的为准。这条路是平台转发的，请求头由平台生成，调用方没法给 Gitea 附带自己的令牌。
+
+- 返回 `token is required`：服务端还没有固定令牌。请用户联系管理员，在应用「详情 → 部署参数」里填 `gitea_token`，保存后重新配置生效。
+- 返回 HTTP 401 或 `invalid token`：令牌被 Gitea 拒绝，多半过期或 scope 不够（读用户信息要 `read:user`，读仓库要 `read:repository`），同样请管理员更新部署参数。
+
+固定令牌的影响要跟用户讲清楚：之后所有经这条链路发起的操作都以同一个 Gitea 账号身份执行，操作记录也记在它名下；如果那个令牌是管理员账号，等于每个使用者都有了管理员权限。需要区分身份时不要走系统工具。
+
+需要以各自账号访问 Gitea（各自留痕、权限不同）时，改用应用入口 `https://gitea-mcp.<微服域名>/mcp`，在 `Authorization: Bearer <本人的 Gitea 令牌>` 里带自己的令牌。这条路要求客户端能设置请求头；令牌由用户自己在 Gitea 的「设置 → 应用」里生成，放在哪里（客户端配置、环境变量、凭据管理器）由用户自己决定。
+
+令牌和票据只在用户自己的环境里配置：不要让用户把它们发到对话里，也不要由助手代填、代存或写进任何文件。
+
+## 使用
+
+先定位再动手，读为主：
+
+- 找仓库用 `search_repos`；读仓库信息、分支保护用 `repo_read`。
+- 看文件用 `get_file_contents`，目录用 `get_dir_contents`，整棵树用 `get_repository_tree`。
+- Issue 用 `list_issues` / `issue_read`；PR 用 `list_pull_requests` / `pull_request_read`，看 diff、文件、提交状态也走 `pull_request_read` 的 `method`。
+- 提交、分支、标签、Actions、Wiki 分别对应 `commit_read`、`branch_read`、`tag_read`、`actions_run_read`、`wiki_read`。
+- 结果多时先用 `per_page` 与 `page` 收窄，再向用户摘要；不要整段回显原始 JSON。
+
+写操作（建/改 Issue 与评论、创建或更新文件、建 PR、合并、建删分支标签、触发 Actions）必须先确认目标仓库、分支和影响范围；用户已明确指定且意图清楚时才直接执行。
+
+失败时报告工具返回的实际错误文本（`isError` 内容），不要猜测成功，也不要重试成不同参数掩盖问题。
+
+## 边界
+
+- 只做代码协作相关操作。不改 Gitea 站点设置，不创建、删除或转述访问令牌，不碰其他用户的数据。
+- Actions 的 secrets 与变量只报名称或“已设置”，不回显值。
+- 批量或不可逆操作（删除分支/标签、合并 PR、关闭 Issue）执行前列出将受影响的对象，得到确认再动手。
