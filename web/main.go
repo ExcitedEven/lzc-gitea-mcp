@@ -35,6 +35,7 @@ type config struct {
 	TokenSet   bool
 	MCPURL     string
 	AppDomain  string
+	Lang       string
 	MountPath  string
 	AuthMode   string
 	PackageID  string
@@ -49,13 +50,78 @@ func env(k, def string) string {
 	return def
 }
 
+// 页面文案：zh 为默认，en 依据 Accept-Language 或 ?lang=en 选择。
+var i18n = map[string]map[string]string{
+	"zh": {
+		"boxPrefix": "微服", "status": "运行状态", "mcpSvc": "MCP 服务", "mcpVer": "MCP 版本",
+		"giteaReach": "Gitea 连通", "giteaVer": "Gitea 版本", "refresh": "每 5 秒自动刷新 · 最后检查",
+		"endpoint": "端点", "mcpEndpoint": "MCP 端点", "transport": "传输",
+		"transportVal": "streamable-http（无状态）", "port": "服务端口", "portVal": "8080（容器内）",
+		"health": "健康检查", "params": "部署参数", "giteaHost": "Gitea 地址", "fixedToken": "固定 token",
+		"set": "已设置", "unset": "未设置", "authMode": "鉴权方式", "authPT": "凭据直通", "authFT": "固定 token",
+		"paramsHintA":   "凭据直通 = 每个客户端自带 Gitea token；固定 token = 给没带凭据的调用兜底。",
+		"paramsHintB":   "改这些值前要先关闭本页面，再去 应用详情 → 部署参数，可调 gitea_host 与 gitea_token。",
+		"client":        "客户端配置",
+		"copyHintUnset": "复制到 MCP 客户端的配置里即可；记得把 <GITEA_TOKEN> 换成你自己的 Gitea 访问令牌。",
+		"copyHintSet":   "复制到 MCP 客户端的配置里即可；已设置固定 token，客户端不带 Authorization 也能调。",
+		"copy":          "复制", "copied": "已复制", "copyManual": "按 Ctrl+C",
+		"tokenGuide": "怎么拿 Gitea 访问令牌？",
+		"g1":         "用你的账号登录", "g2": "右上角头像 → 设置 → 应用 → 生成令牌（Settings → Applications → Generate New Token），起个能认出来的名字。",
+		"g3":           "勾选 scope：只读够用就选 read:repository、read:user 这类；要建 issue、推分支再加对应的 write:*。",
+		"g4":           "生成后立刻复制——令牌只显示这一次，关掉就看不到了。",
+		"g5":           "把它填进 MCP 客户端的 Authorization: Bearer <token>，或粘到部署参数 gitea_token 当固定 token。",
+		"guideNote":    "权限按需最小化：只读场景别给写权限。",
+		"pillChecking": "检查中", "pillOK": "正常", "pillBad": "异常", "pillReach": "可达",
+		"pillUnreach": "不可达", "pillFail": "状态读取失败",
+	},
+	"en": {
+		"boxPrefix": "Microserver", "status": "Runtime", "mcpSvc": "MCP service", "mcpVer": "MCP version",
+		"giteaReach": "Gitea", "giteaVer": "Gitea version", "refresh": "Refreshed every 5s · Last check",
+		"endpoint": "Endpoint", "mcpEndpoint": "MCP endpoint", "transport": "Transport",
+		"transportVal": "streamable-http (stateless)", "port": "Server port", "portVal": "8080 (in container)",
+		"health": "Health check", "params": "Deployment parameters", "giteaHost": "Gitea URL",
+		"fixedToken": "Fixed token", "set": "Set", "unset": "Not set", "authMode": "Auth mode",
+		"authPT": "Credentials passthrough", "authFT": "Fixed token",
+		"paramsHintA":   "Credentials passthrough = each client brings its own Gitea token; a fixed token is the fallback for callers that cannot send one.",
+		"paramsHintB":   "To change them, close this page first, then open App details → Deployment parameters and edit gitea_host / gitea_token.",
+		"client":        "Client configuration",
+		"copyHintUnset": "Paste it into your MCP client; replace <GITEA_TOKEN> with your own Gitea token.",
+		"copyHintSet":   "Paste it into your MCP client; a fixed token is configured, so clients work without an Authorization header.",
+		"copy":          "Copy", "copied": "Copied", "copyManual": "Press Ctrl+C",
+		"tokenGuide": "How do I get a Gitea token?",
+		"g1":         "and sign in with your account.", "g2": "Avatar → Settings → Applications → Generate New Token, and give it a recognizable name.",
+		"g3":           "Pick scopes: read:repository and read:user cover reading; add the matching write:* scopes only if you need to file issues, push branches and so on.",
+		"g4":           "Copy it right away — the token is shown only once.",
+		"g5":           "Put it into the MCP client's Authorization: Bearer <token>, or paste it into the gitea_token deployment parameter as a fixed token.",
+		"guideNote":    "Keep permissions minimal — do not grant write scopes for read-only use.",
+		"pillChecking": "checking", "pillOK": "OK", "pillBad": "error", "pillReach": "reachable",
+		"pillUnreach": "unreachable", "pillFail": "status unavailable",
+	},
+}
+
+// pickLang 优先用 ?lang=，其次 Accept-Language，只区分 zh / en。
+func pickLang(r *http.Request) string {
+	if v := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("lang"))); strings.HasPrefix(v, "en") {
+		return "en"
+	} else if strings.HasPrefix(v, "zh") {
+		return "zh"
+	}
+	al := strings.ToLower(r.Header.Get("Accept-Language"))
+	if i := strings.Index(al, "en"); i >= 0 {
+		if j := strings.Index(al, "zh"); j < 0 || i < j {
+			return "en"
+		}
+	}
+	return "zh"
+}
+
 func loadConfig() config {
 	host := env("GITEA_HOST", "https://gitea.com")
 	domain := os.Getenv("LAZYCAT_APP_DOMAIN")
 	tokenSet := env("GITEA_TOKEN_SET", "") == "set"
-	auth := "凭据直通"
+	auth := "authPT"
 	if tokenSet {
-		auth = "固定 token"
+		auth = "authFT"
 	}
 	client := &bytes.Buffer{}
 	enc := json.NewEncoder(client)
@@ -74,7 +140,7 @@ func loadConfig() config {
 		MountPath:  "/",
 		AuthMode:   auth,
 		PackageID:  os.Getenv("LAZYCAT_APP_ID"),
-		ServerPort: "8080（容器内）",
+		ServerPort: "portVal",
 	}
 }
 
@@ -197,12 +263,12 @@ func collect() status {
 }
 
 var pageTpl = template.Must(template.New("page").Parse(`<!doctype html>
-<html lang="zh-CN">
+<html lang="{{ .C.Lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <base href="/">
-<title>Gitea MCP · 状态</title>
+<title>Gitea MCP · {{ .T.status }}</title>
 <style>
   :root{--bg:#f7f5ef;--card:#fff;--ink:#1f2a16;--muted:#6b7a5e;--line:#e2ddcd;
         --ok:#428f29;--okbg:#e8f3e2;--bad:#b3402f;--badbg:#fbe9e6}
@@ -251,6 +317,22 @@ var pageTpl = template.Must(template.New("page").Parse(`<!doctype html>
   button{font:inherit;font-size:13px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;
          border:1px solid var(--ok);background:var(--okbg);color:var(--ok)}
   button:active{transform:translateY(1px)}
+  .copyrow{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-top:6px}
+  .copyrow .hint{flex:1;min-width:0;margin:0}
+  @media (max-width:600px){
+    body{padding:18px 14px 28px;font-size:14px}
+    header{gap:10px;margin-bottom:14px}
+    h1{font-size:17px}
+    .sub{overflow-wrap:anywhere}
+    .card{padding:13px 15px;border-radius:12px}
+    .row{flex-direction:column;align-items:flex-start;gap:2px;padding:6px 0}
+    .row span:last-child{text-align:left}
+    .copyrow{flex-direction:column;align-items:stretch;gap:8px}
+    .copyrow button{width:100%;padding:9px 14px}
+    .hint{font-size:12px}
+    pre{font-size:12.5px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden}
+    details ol{padding-left:20px;font-size:13.5px}
+  }
 </style>
 </head>
 <body>
@@ -259,77 +341,77 @@ var pageTpl = template.Must(template.New("page").Parse(`<!doctype html>
     <div class="dot">MCP</div>
     <div>
       <h1>Gitea MCP Server</h1>
-      <div class="sub">{{ .C.PackageID }}{{ if .C.BoxName }} · 微服 {{ .C.BoxName }}{{ end }}</div>
+      <div class="sub">{{ .C.PackageID }}{{ if .C.BoxName }} · {{ .T.boxPrefix }} {{ .C.BoxName }}{{ end }}</div>
     </div>
   </header>
 
   <div class="grid">
     <div class="card">
-      <h2>运行状态</h2>
-      <div class="row"><span>MCP 服务</span><span id="mcp"><span class="pill ok">检查中</span></span></div>
-      <div class="row"><span>MCP 版本</span><span id="mver">—</span></div>
-      <div class="row"><span>Gitea 连通</span><span id="gitea"><span class="pill ok">检查中</span></span></div>
-      <div class="row"><span>Gitea 版本</span><span id="gver">—</span></div>
+      <h2>{{ .T.status }}</h2>
+      <div class="row"><span>{{ .T.mcpSvc }}</span><span id="mcp"><span class="pill ok">{{ .T.pillChecking }}</span></span></div>
+      <div class="row"><span>{{ .T.mcpVer }}</span><span id="mver">—</span></div>
+      <div class="row"><span>{{ .T.giteaReach }}</span><span id="gitea"><span class="pill ok">{{ .T.pillChecking }}</span></span></div>
+      <div class="row"><span>{{ .T.giteaVer }}</span><span id="gver">—</span></div>
       <div class="hint" style="display:flex;justify-content:space-between;gap:12px">
-        <span>每 5 秒自动刷新 · 最后检查 <span id="checked">—</span></span>
+        <span>{{ .T.refresh }} <span id="checked">—</span></span>
         <a href="/status.json" style="color:inherit">status.json</a>
       </div>
     </div>
 
     <div class="card">
-      <h2>端点</h2>
-      <div class="row"><span>MCP 端点</span><span><code>{{ .C.MCPURL }}</code></span></div>
-      <div class="row"><span>传输</span><span>streamable-http（无状态）</span></div>
-      <div class="row"><span>服务端口</span><span>{{ .C.ServerPort }}</span></div>
-      <div class="row"><span>健康检查</span><span><code>/healthz</code></span></div>
+      <h2>{{ .T.endpoint }}</h2>
+      <div class="row"><span>{{ .T.mcpEndpoint }}</span><span><code>{{ .C.MCPURL }}</code></span></div>
+      <div class="row"><span>{{ .T.transport }}</span><span>{{ .T.transportVal }}</span></div>
+      <div class="row"><span>{{ .T.port }}</span><span>{{ index .T .C.ServerPort }}</span></div>
+      <div class="row"><span>{{ .T.health }}</span><span><code>/healthz</code></span></div>
     </div>
   </div>
 
   <div class="card" style="margin-top:12px">
-    <h2>部署参数</h2>
-    <div class="row"><span>Gitea 地址</span><span><code>{{ .C.GiteaHost }}</code></span></div>
-    <div class="row"><span>固定 token</span><span>{{ if .C.TokenSet }}已设置{{ else }}未设置{{ end }}</span></div>
-    <div class="row"><span>鉴权方式</span><span>{{ .C.AuthMode }}</span></div>
-    <div class="hint">凭据直通 = 每个客户端自带 Gitea token；固定 token = 给没带凭据的调用兜底。<br>改这些值前要先关闭本页面，再去 应用详情 → 部署参数，可调 gitea_host 与 gitea_token。</div>
+    <h2>{{ .T.params }}</h2>
+    <div class="row"><span>{{ .T.giteaHost }}</span><span><code>{{ .C.GiteaHost }}</code></span></div>
+    <div class="row"><span>{{ .T.fixedToken }}</span><span>{{ if .C.TokenSet }}{{ .T.set }}{{ else }}{{ .T.unset }}{{ end }}</span></div>
+    <div class="row"><span>{{ .T.authMode }}</span><span>{{ index .T .C.AuthMode }}</span></div>
+    <div class="hint">{{ .T.paramsHintA }}<br>{{ .T.paramsHintB }}</div>
   </div>
 
   <div class="card" style="margin-top:12px">
-    <h2>客户端配置</h2>
+    <h2>{{ .T.client }}</h2>
     <pre id="cfg">{{ .C.ClientJSON }}</pre>
-    <div class="row" style="border:0;padding-top:4px">
-      <span class="hint" style="margin:0">复制到 MCP 客户端的配置里即可{{ if .C.TokenSet }}；已设置固定 token，客户端不带 Authorization 也能调{{ else }}；记得把 &lt;GITEA_TOKEN&gt; 换成你自己的 Gitea 访问令牌{{ end }}。</span>
-      <button id="copy" type="button">复制</button>
+    <div class="copyrow">
+      <span class="hint">{{ if .C.TokenSet }}{{ .T.copyHintSet }}{{ else }}{{ .T.copyHintUnset }}{{ end }}</span>
+      <button id="copy" type="button">{{ .T.copy }}</button>
     </div>
 
     <details>
-      <summary>怎么拿 Gitea 访问令牌？</summary>
+      <summary>{{ .T.tokenGuide }}</summary>
       <ol>
-        <li>打开 <a href="{{ .C.GiteaHost }}" target="_blank" rel="noreferrer noopener">{{ .C.GiteaHost }}</a>，用你的账号登录。</li>
-        <li>右上角头像 → 设置 → 应用 → 生成令牌（Settings → Applications → Generate New Token），起个能认出来的名字。</li>
-        <li>勾选 scope：只读够用就选 <code>read:repository</code>、<code>read:user</code> 这类；要建 issue、推分支再加对应的 <code>write:*</code>。</li>
-        <li>生成后立刻复制——令牌只显示这一次，关掉就看不到了。</li>
-        <li>把它填进 MCP 客户端的 <code>Authorization: Bearer &lt;token&gt;</code>，或粘到部署参数 <code>gitea_token</code> 当固定 token。</li>
+        <li><a href="{{ .C.GiteaHost }}" target="_blank" rel="noreferrer noopener">{{ .C.GiteaHost }}</a> — {{ .T.g1 }}</li>
+        <li>{{ .T.g2 }}</li>
+        <li>{{ .T.g3 }}</li>
+        <li>{{ .T.g4 }}</li>
+        <li>{{ .T.g5 }}</li>
       </ol>
-      <div class="hint">权限按需最小化：只读场景别给写权限。</div>
+      <div class="hint">{{ .T.guideNote }}</div>
     </details>
   </div>
 </div>
 <script>
-const mount = '';
+const L = {{ .L }};
 function pill(ok, text){
   return '<span class="pill ' + (ok ? 'ok' : 'bad') + '">' + text + '</span>';
 }
 async function tick(){
   try{
-    const r = await fetch(mount + '/status.json?t=' + Date.now());
+    const r = await fetch('/status.json?t=' + Date.now());
     const s = await r.json();
-    document.getElementById('mcp').innerHTML = pill(s.mcp.ok, (s.mcp.ok?'正常':'异常') + ' · ' + (s.mcp.latency||''));
-    document.getElementById('gitea').innerHTML = pill(s.gitea.ok, (s.gitea.ok?'可达':'不可达') + ' · ' + (s.gitea.latency||''));
+    document.getElementById('mcp').innerHTML = pill(s.mcp.ok, (s.mcp.ok?L.pillOK:L.pillBad) + ' · ' + (s.mcp.latency||''));
+    document.getElementById('gitea').innerHTML = pill(s.gitea.ok, (s.gitea.ok?L.pillReach:L.pillUnreach) + ' · ' + (s.gitea.latency||''));
     document.getElementById('gver').textContent = s.gitea_version || '—';
     document.getElementById('mver').textContent = s.mcp_version || '—';
     document.getElementById('checked').textContent = s.checked_at;
   }catch(e){
-    document.getElementById('mcp').innerHTML = pill(false, '状态读取失败');
+    document.getElementById('mcp').innerHTML = pill(false, L.pillFail);
   }
 }
 document.getElementById('copy').addEventListener('click', async function(){
@@ -337,13 +419,13 @@ document.getElementById('copy').addEventListener('click', async function(){
   const text = document.getElementById('cfg').textContent;
   try{
     await navigator.clipboard.writeText(text);
-    btn.textContent = '已复制';
+    btn.textContent = L.copied;
   }catch(e){
     const r = document.createRange(); r.selectNodeContents(document.getElementById('cfg'));
     const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
-    btn.textContent = '按 Ctrl+C';
+    btn.textContent = L.copyManual;
   }
-  setTimeout(()=>{ btn.textContent = '复制'; }, 1800);
+  setTimeout(()=>{ btn.textContent = L.copy; }, 1800);
 });
 
 tick(); setInterval(tick, 5000);
@@ -368,7 +450,19 @@ func main() {
 			http.NotFound(w, r)
 			return
 		}
-		data := struct{ C config }{C: loadConfig()}
+		cfg := loadConfig()
+		cfg.Lang = pickLang(r)
+		t := i18n[cfg.Lang]
+		js, _ := json.Marshal(map[string]string{
+			"pillChecking": t["pillChecking"], "pillOK": t["pillOK"], "pillBad": t["pillBad"],
+			"pillReach": t["pillReach"], "pillUnreach": t["pillUnreach"], "pillFail": t["pillFail"],
+			"copy": t["copy"], "copied": t["copied"], "copyManual": t["copyManual"],
+		})
+		data := struct {
+			C config
+			T map[string]string
+			L template.JS
+		}{C: cfg, T: t, L: template.JS(js)}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		if err := pageTpl.Execute(w, data); err != nil {
